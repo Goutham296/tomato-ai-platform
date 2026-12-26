@@ -11,7 +11,18 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
       - run: docker build -t tomato-check .
-      - run: |
+      - name: Check Docker startup and API readiness
+        run: |
           docker run -d --name tomato -p 127.0.0.1:8000:8000 tomato-check
-          curl --retry 12 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/health
-          docker logs tomato
+          trap 'docker logs tomato; docker rm -f tomato' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 2 http://127.0.0.1:8000/health > health.json; then
+              python -c 'import json; assert json.load(open("health.json"))["status"] == "ok"'
+              curl -fsS --max-time 5 http://127.0.0.1:8000/openapi.json -o /dev/null
+              exit 0
+            fi
+            test "$(docker inspect -f '{{.State.Running}}' tomato)" = true || exit 1
+            sleep 1
+          done
+          echo "Gateway did not become healthy" >&2
+          exit 1
