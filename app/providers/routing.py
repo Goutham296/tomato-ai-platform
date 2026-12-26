@@ -57,3 +57,24 @@ async def chunks(client, url, headers, payload):
                     raise RuntimeError("Upstream stream error")
                 yield obj
         raise RuntimeError("Upstream stream ended without DONE")
+
+
+def failure_reason(exc):
+    """Expose only fixed categories and status codes, never upstream text."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        reason = {
+            400: "request rejected, check model parameters and API key",
+            401: "authentication failed, verify provider API key",
+            403: "access denied, check project permissions and region",
+            404: "model or endpoint unavailable, check model access",
+            413: "request too large",
+            422: "unsupported request parameters",
+            429: "rate limit or quota reached",
+        }.get(status, "provider service error" if status >= 500 else "request rejected")
+        return f"HTTP {status}: {reason}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "provider timed out"
+    if isinstance(exc, httpx.TransportError):
+        return "provider connection failed"
+    return "invalid provider response"

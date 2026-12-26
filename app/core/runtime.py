@@ -14,16 +14,16 @@ from app.services import budget_ledger as ledger
 DB = os.getenv("DB_PATH", "tomato.db")
 PROVIDERS = {
     "groq": (
-        os.getenv("GROQ_API_KEY"),
+        os.getenv("GROQ_API_KEY", "").strip(),
         "https://api.groq.com/openai/v1",
-        os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
         0.059,
         0.079,
     ),
     "gemini": (
-        os.getenv("GEMINI_API_KEY"),
+        os.getenv("GEMINI_API_KEY", "").strip(),
         "https://generativelanguage.googleapis.com/v1beta/openai",
-        os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
         0.025,
         0.21,
     ),

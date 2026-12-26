@@ -15,7 +15,7 @@ from app.core.security import auth
 from app.guardrails.redaction import clean
 from app.guardrails.request_validation import usage, validate_chat
 from app.providers.client import order_providers, upstream
-from app.providers.routing import retryable
+from app.providers.routing import failure_reason, retryable
 from app.services import budget_ledger as ledger
 from app.services import experiments
 from app.services import semantic_cache as semantic
@@ -166,8 +166,10 @@ async def chat(
             )
             if "max_completion_tokens" not in body:
                 body.setdefault("max_tokens", 1024)
+            failures = {}
             for i, n in enumerate(names):
                 if chaos == n or not runtime.breakers[n].acquire():
+                    failures[n] = "simulated outage" if chaos == n else "circuit open, retry after 30 seconds"
                     continue
                 for attempt in range(2):
                     try:
@@ -245,6 +247,7 @@ async def chat(
                         ValueError,
                         KeyError,
                     ) as exc:
+                        failures[n] = failure_reason(exc)
                         if repaired:
                             raise HTTPException(502, "Schema repair failed")
                         result = None
@@ -264,7 +267,8 @@ async def chat(
                 if result is not None:
                     break
             if result is None:
-                raise HTTPException(503, "All providers unavailable")
+                detail = "; ".join(f"{name}: {reason}" for name, reason in failures.items())
+                raise HTTPException(503, detail or "All providers unavailable")
             result = clean(result)
             if eligible and not trace["fallback"]:
                 runtime.cache[tid] = [

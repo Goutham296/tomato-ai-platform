@@ -14,7 +14,7 @@ from app.guardrails.redaction import clean
 from app.guardrails.request_validation import usage
 from app.guardrails.stream_redaction import Guard, redact
 from app.providers.client import order_providers
-from app.providers.routing import chunks, retryable
+from app.providers.routing import chunks, failure_reason, retryable
 from app.services import budget_ledger as ledger
 from app.services import experiments
 
@@ -92,8 +92,10 @@ async def native_chat(body, authorization, chaos_header):
     first = None
     chosen = None
     try:
+        failures = {}
         for i, n in enumerate(names):
             if chaos == n or not runtime.breakers[n].acquire():
+                failures[n] = "simulated outage" if chaos == n else "circuit open, retry after 30 seconds"
                 continue
             p = runtime.PROVIDERS[n]
             payload = {
@@ -123,6 +125,7 @@ async def native_chat(body, authorization, chaos_header):
                     ValueError,
                     StopAsyncIteration,
                 ) as exc:
+                    failures[n] = failure_reason(exc)
                     await source.aclose()
                     source = None
                     if retryable(exc):
@@ -136,7 +139,8 @@ async def native_chat(body, authorization, chaos_header):
             if chosen:
                 break
         if not chosen:
-            raise HTTPException(503, "All providers unavailable")
+            detail = "; ".join(f"{name}: {reason}" for name, reason in failures.items())
+            raise HTTPException(503, detail or "All providers unavailable")
     except BaseException:
         trace["error"] = True
         if source:
