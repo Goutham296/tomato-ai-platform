@@ -1,0 +1,15 @@
+Local simulation only. Provider checks use mock transports.
+...........groq passed text and SSE checks
+gemini passed text and SSE checks
+......................................gateway_ms p95 152.39
+upstream_wait_ms p95 54.37
+latency_ms p95 193.84
+.50 mock stream requests: p50=292.18ms p95=320.44ms (end-to-end, not gateway overhead)
+.............
+=============================== warnings summary ===============================
+..fastapi/testclient.py:1
+  fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+63 passed, 1 warning in 4.80s

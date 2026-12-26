@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Tomato | AI control plane</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <header>
+      <small>TOMATO / ENGINEERING DEMO</small>
+      <h1>AI control plane</h1>
+      <p>Routing, cost visibility and simulated refund operations.</p>
+      <a href="/docs">API documentation</a>
+    </header>
+    <main>
+      <section class="panel">
+        <h2>System status</h2>
+        <p id="health" role="status">Checking gateway…</p>
+        <p class="muted">Configured providers are not proof of live connectivity. All orders are fictional.</p>
+      </section>
+      <section class="panel">
+        <h2>Observability</h2>
+        <p>Metrics cover the latest 10,000 persisted requests across teams.</p>
+        <label for="admin">Admin key</label>
+        <input id="admin" type="password" autocomplete="off">
+        <button id="refresh">Refresh metrics</button>
+        <p id="status" role="status">Enter an admin key to load actual traces.</p>
+        <div id="metrics" class="grid">
+        </div>
+        <h2>Team metrics</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Team</th>
+                <th>Requests</th>
+                <th>p50 ms</th>
+                <th>p95 ms</th>
+                <th>Error %</th>
+                <th>Cache %</th>
+                <th>Estimated ₹</th>
+              </tr>
+            </thead>
+            <tbody id="teams">
+          </tbody>
+        </table>
+      </div>
+      <h2>Recent traces</h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Trace</th>
+              <th>Provider</th>
+              <th>Route</th>
+              <th>Tokens</th>
+              <th>Estimated ₹</th>
+              <th>Latency ms</th>
+              <th>Cache</th>
+              <th>Fallback</th>
+              <th>Error</th>
+            </tr>
+          </thead>
+          <tbody id="traces">
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Refund agent sandbox</h2>
+    <p>Try fictional order T100 (eligible) or T101 (ineligible). No payments are processed.</p>
+    <label for="key">Team API key</label>
+    <input id="key" type="password" autocomplete="off">
+    <label for="question">Question</label>
+    <input id="question" value="Can I refund order T100?">
+    <button id="run">Run agent</button>
+    <pre id="answer" role="status">No request yet.</pre>
+  </section>
+  <section>
+    <h2>Refund prompt versions</h2>
+    <p>Use the admin key above. Activate an earlier version to roll back.</p>
+    <button id="loadVersions">View versions</button>
+    <div id="versions" aria-live="polite">
+    </div>
+  </section>
+  <footer>Independent educational prototype · India AI Open · Estimated costs, not provider invoices.</footer>
+</main>
+<script src="/static/dashboard.js">
+</script>
+</body>
+</html>
+

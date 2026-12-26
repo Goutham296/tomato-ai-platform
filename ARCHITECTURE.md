@@ -14,5 +14,9 @@ Likely limits include provider quotas, SQLite writes and the trace queue. Profil
 ## Control plane and agent
 Version activation changes the selected template in SQLite. The refund agent uses the gateway through ASGI and checks synthetic order eligibility with a unique team/order record. Evaluation jobs snapshot the dataset, versions, model IDs and team ID in SQLite. One in-process worker uses a task-local team identity without persisting a bearer token. Startup resumes checkpointed jobs. Legacy runs without a plan become interrupted. A crash between an upstream call and checkpoint can repeat that call. Provider errors mark the run failed. A separate worker service and automatic retry of failed jobs are outside this build.
 
-## RC2 additions
+## Experiments and integrations
 Experiment assignment precedes provider selection for auto requests and preserves fallback order. The read-only MCP server runs outside the hot path and uses authenticated HTTP for aggregate metrics. Compose maps the single gateway to a persistent SQLite volume.
+
+## Metrics window
+
+The metrics endpoint reads the latest 10,000 persisted traces across all teams using an index on timestamp and ID. It groups them by team and returns the latest 50 in chronological order. Experiment totals use the same window. A quiet team can drop out of the dashboard. Budget enforcement uses the separate durable ledger. The query limit does not delete stored traces or cap database growth.

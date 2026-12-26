@@ -1,0 +1,80 @@
+import asyncio
+import logging
+import os
+from collections import defaultdict
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
+
+import httpx
+from fastapi import FastAPI
+
+from app.providers.routing import Circuit
+from app.services import budget_ledger as ledger
+
+DB = os.getenv("DB_PATH", "tomato.db")
+PROVIDERS = {
+    "groq": (
+        os.getenv("GROQ_API_KEY"),
+        "https://api.groq.com/openai/v1",
+        os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        0.059,
+        0.079,
+    ),
+    "gemini": (
+        os.getenv("GEMINI_API_KEY"),
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        0.025,
+        0.21,
+    ),
+}
+# Illustrative INR per 1K tokens; configure against actual provider tariffs.
+for name, p in list(PROVIDERS.items()):
+    PROVIDERS[name] = (
+        *p[:3],
+        float(os.getenv(name.upper() + "_INPUT_INR", p[3])),
+        float(os.getenv(name.upper() + "_OUTPUT_INR", p[4])),
+    )
+queue = asyncio.Queue(maxsize=10000)
+lock = asyncio.Lock()
+breakers = defaultdict(Circuit)
+cache = defaultdict(list)
+semantic_cache = defaultdict(list)
+latency = defaultdict(lambda: 1.0)
+dropped = 0
+
+
+worker_team = ContextVar("worker_team", default=None)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    from app.database.sqlite import db, init
+    from app.workers.evaluation import eval_worker
+    from app.workers.tracing import writer
+
+    global queue, lock
+    queue = asyncio.Queue(maxsize=10000)
+    lock = asyncio.Lock()
+    init()
+    app.state.ledger = ledger.BatchWriter(db)
+    app.state.client = httpx.AsyncClient(timeout=25)
+    task = asyncio.create_task(writer())
+    worker = asyncio.create_task(eval_worker())
+    try:
+        yield
+    finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
+        if app.state.ledger.task:
+            await app.state.ledger.task
+        try:
+            await asyncio.wait_for(queue.join(), 5)
+        except asyncio.TimeoutError:
+            logging.error("Trace shutdown timed out")
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await app.state.client.aclose()
+
+
+app = FastAPI(title="Tomato AI Platform", lifespan=lifespan)

@@ -2,7 +2,7 @@ FROM python:3.11-slim AS core
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY experiments.py app.py routing.py hardening.py improvements.py ledger.py semantic.py stream_guard.py dashboard.html ./
+COPY app/ ./app/
 RUN useradd --create-home tomato && mkdir /data && chown tomato /data
 ENV DB_PATH=/data/tomato.db
 USER tomato
