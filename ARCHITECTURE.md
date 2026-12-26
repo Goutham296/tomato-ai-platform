@@ -1,0 +1,18 @@
+# Architecture and walkthrough
+## Where does the hot path end?
+FastAPI validates the request and bearer key. SQLite stores team policies and hashed keys. The gateway checks rate, topic, PII and budget constraints, routes HTTP requests via httpx, filters responses and settles usage. Ordinary SSE holds three trailing words for cross-chunk redaction. Tool arguments wait for completion. Schema output is buffered for validation and one repair. The stream sends DONE before final settlement. Trace storage runs separately in batches through a bounded in-memory queue. A crash or overflow can lose traces. Metrics read persisted traces.
+
+## How does the breaker recover?
+Each process tracks retryable failures per provider. Three failures open the circuit. After 30 seconds one probe can enter. Success resets the breaker and another failure restarts cooldown. Fallback happens before the first upstream event. Replaying a partly delivered response could duplicate content or tool actions.
+
+## How do we avoid wrong cache hits?
+The team, request context, TTL and deterministic settings constrain reuse. Approximate reuse requires a single public FAQ with the exact prefix and excludes selected sensitive terms and digits. Domain vectors map synonyms to shared sparse coordinates. An optional local neural model supplies normalized embeddings. Cosine must meet at least 0.96 and the team's threshold. Similarity cannot establish factual equivalence. Use a zero TTL for volatile data. Streaming bypasses cache.
+
+## What breaks first at ten times the traffic?
+Likely limits include provider quotas, SQLite writes and the trace queue. Profile each separately. Concurrent ledger operations share a transaction with a savepoint per operation. Results are released after commit. Exclusive startup charges leftover holds once at estimated cost. This can overcharge. Before scaling horizontally, migrate accounting to a shared transactional store, add worker leases and move traces to durable storage.
+
+## Control plane and agent
+Version activation changes the selected template in SQLite. The refund agent uses the gateway through ASGI and checks synthetic order eligibility with a unique team/order record. Evaluation jobs snapshot the dataset, versions, model IDs and team ID in SQLite. One in-process worker uses a task-local team identity without persisting a bearer token. Startup resumes checkpointed jobs. Legacy runs without a plan become interrupted. A crash between an upstream call and checkpoint can repeat that call. Provider errors mark the run failed. A separate worker service and automatic retry of failed jobs are outside this build.
+
+## RC2 additions
+Experiment assignment precedes provider selection for auto requests and preserves fallback order. The read-only MCP server runs outside the hot path and uses authenticated HTTP for aggregate metrics. Compose maps the single gateway to a persistent SQLite volume.
