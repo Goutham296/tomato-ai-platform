@@ -33,14 +33,15 @@ def signature(body):
     # Only explicitly marked public FAQ requests are eligible for approximate reuse.
     if not text.startswith("Public FAQ: "):
         return None
-    return json.dumps(
-        {
-            k: v
-            for k, v in body.items()
-            if k not in ("messages", "stream", "stream_options")
-        },
-        sort_keys=True,
-    ), text
+    context = {
+        k: v
+        for k, v in body.items()
+        if k not in ("messages", "stream", "stream_options")
+    }
+    # Cosine discards word order. Preserve direction and argument order
+    # while still allowing known synonyms such as shipping and delivery.
+    context = [context, canonical_terms(text)]
+    return json.dumps(context, sort_keys=True), text
 
 
 def vector(text):
@@ -73,12 +74,18 @@ GROUPS = [
 ]
 
 
+ALIASES = {word: group.split()[0] for group in GROUPS for word in group.split()}
+
+
+def canonical_terms(text):
+    words = re.findall(r"\w+", text.removeprefix("Public FAQ: ").casefold())
+    return [ALIASES.get(word, word) for word in words]
+
+
 def concept_vector(text):
     from collections import Counter
     from math import sqrt
 
-    aliases = {word: group.split()[0] for group in GROUPS for word in group.split()}
-    words = re.findall(r"\w+", text.removeprefix("Public FAQ: ").casefold())
-    counts = Counter(aliases.get(w, w) for w in words)
+    counts = Counter(canonical_terms(text))
     norm = sqrt(sum(c * c for c in counts.values())) or 1
     return {k: v / norm for k, v in counts.items()}

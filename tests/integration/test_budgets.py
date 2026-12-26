@@ -110,3 +110,10 @@ def test_team_cap(gateway, monkeypatch):
     c, _, _ = gateway
     monkeypatch.setenv("MAX_DEMO_TEAMS", "1")
     assert c.post("/api/eval/team", json={}).status_code == 429
+
+
+def test_zero_budget_blocks_before_provider(gateway):
+    client, _, calls = gateway
+    key = client.post("/api/eval/team", json={"budget_inr": 0}).json()["api_key"]
+    assert request(client, {"Authorization": "Bearer " + key}).status_code == 429
+    assert not calls

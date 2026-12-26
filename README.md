@@ -28,7 +28,7 @@ A 404 on the provider list means the test routes are disabled on this build. For
 
 ### Load test
 
-Run `python -m pytest -q -s tests/performance`. In a local 50-stream ASGI test with a simulated provider, p95 gateway overhead was **69.15 ms**, above the 50 ms goal. The handler subtracts measured upstream iterator wait from elapsed time through settlement. This excludes network ingress. A separate 50-request threaded test measured 195.90 ms p95 end to end. Neither measurement estimates hosted capacity.
+Run `python -m pytest -q -s tests/performance`. In a local 50-stream ASGI test with a simulated provider, p95 gateway overhead was **45.28 ms**. Earlier local runs ranged from 40.79 to 176.19 ms, so the 50 ms goal is not consistently met. The handler subtracts measured upstream iterator wait from elapsed time through settlement. This excludes network ingress. A separate 50-request threaded test measured 216.57 ms p95 end to end. Neither measurement estimates hosted capacity.
 
 ### AI usage log
 

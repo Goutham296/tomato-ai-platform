@@ -7,7 +7,7 @@ import re
 PATTERNS = [
     (r"\b[A-Z]{5}\d{4}[A-Z]\b", "PAN"),
     (r"\b\d{4}[ -]?\d{4}[ -]?\d{4}\b", "AADHAAR"),
-    (r"(?<!\d)(?:\+(?:91|९१)[ -]?)?[6-9६-९]\d{4}[ -]?\d{5}(?!\d)", "PHONE"),
+    (r"(?<!\d)(?:\+(?:91|९१)[ -]?)?[6-9६-९](?:\d{4}[ -]?\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})(?!\d)", "PHONE"),
     (r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "EMAIL"),
 ]
 
@@ -28,6 +28,8 @@ class Guard:
             raise RuntimeError("Stream field exceeds safety limit")
         words = list(re.finditer(r"\S+", self.pending))
         cut = words[-3].start() if len(words) > 3 else 0
+        if len(words) > 3 and words[-4].group() in ("+91", "+९१"):
+            cut = words[-4].start()
         # Do not split an already identifiable PII span across emissions.
         for pattern, _ in PATTERNS:
             for match in re.finditer(pattern, self.pending, flags=re.I):

@@ -52,3 +52,14 @@ def test_redaction():
         redact("9876543210 abc@example.com ABCDE1234F 1234 5678 9012")
         == "[PHONE] [EMAIL] [PAN] [AADHAAR]"
     )
+
+
+def test_grouped_phone_numbers_across_stream_boundaries():
+    from app.guardrails.stream_redaction import Guard, redact
+
+    for phone in ("987-654-3210", "+91 987 654 3210", "9876 543 210"):
+        message = f"Call {phone} for an update today"
+        expected = "Call [PHONE] for an update today"
+        assert redact(message) == expected
+        guard = Guard()
+        assert "".join(guard.feed(c) for c in message) + guard.flush() == expected
