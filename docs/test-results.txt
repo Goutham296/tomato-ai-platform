@@ -1,10 +1,10 @@
-Local simulation only. Provider checks use mock transports.
+LOCAL SIMULATION ONLY. Provider text and SSE checks use mock transports.
 ...........groq passed text and SSE checks
 gemini passed text and SSE checks
-......................................gateway_ms p95 152.39
-upstream_wait_ms p95 54.37
-latency_ms p95 193.84
-.50 mock stream requests: p50=292.18ms p95=320.44ms (end-to-end, not gateway overhead)
+....................................................gateway_ms p95 69.15
+upstream_wait_ms p95 46.57
+latency_ms p95 113.41
+.50 mock stream requests: p50=174.94ms p95=195.90ms (end-to-end, not gateway overhead)
 .............
 =============================== warnings summary ===============================
 ..fastapi/testclient.py:1
@@ -12,4 +12,4 @@ latency_ms p95 193.84
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-63 passed, 1 warning in 4.80s
+77 passed, 1 warning in 4.62s

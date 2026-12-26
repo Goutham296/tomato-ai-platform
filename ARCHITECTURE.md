@@ -1,4 +1,45 @@
 # Architecture and walkthrough
+
+## Request flow
+
+```mermaid
+flowchart TD
+    UI[Dashboard] --> API[Admin and registry routes]
+    UI --> Agent[Refund agent]
+    API --> DB[(SQLite)]
+    DB --> Worker[Evaluation worker]
+    Worker --> Gateway[Chat gateway]
+    Agent --> Gateway
+    Agent --> DB
+    Client[Team client] --> Gateway
+    Gateway --> Policy[Auth, limits and redaction]
+    Policy --> Cache[Team cache]
+    Cache -->|Miss| Ledger[Budget reservation]
+    Ledger --> DB
+    Ledger --> Router[Routing and circuit breakers]
+    Router --> Groq
+    Router --> Gemini
+    Cache -->|Hit| Result[Response]
+    Groq --> Result
+    Gemini --> Result
+    Result --> Queue[Trace queue]
+    Queue --> Writer[Background writer]
+    Writer --> DB
+```
+
+## Data model and trade-offs
+
+| Records | Identity and purpose |
+| --- | --- |
+| teams | Team ID, unique key hash, quotas, policy, cache configuration and usage counters |
+| admissions, holds | IDs keyed to team, for rolling request counts and outstanding reservations |
+| refunds | Unique team and order pair. The order catalog is synthetic and held in code. |
+| prompts, datasets | Name and version select a template. Dataset name selects JSON examples. |
+| jobs, runs | Shared run ID links a frozen evaluation plan to status and checkpointed results. |
+| traces | Request ID, team, timestamp and JSON telemetry. A time index supports the dashboard. |
+
+One process keeps queue coordination and startup reconciliation simple. A process restart with the database intact can recover jobs. Replacing the filesystem removes recovery data. The public free deployment has this limitation.
+
 ## Where does the hot path end?
 FastAPI validates the request and bearer key. SQLite stores team policies and hashed keys. The gateway checks rate, topic, PII and budget constraints, routes HTTP requests via httpx, filters responses and settles usage. Ordinary SSE holds three trailing words for cross-chunk redaction. Tool arguments wait for completion. Schema output is buffered for validation and one repair. The stream sends DONE before final settlement. Trace storage runs separately in batches through a bounded in-memory queue. A crash or overflow can lose traces. Metrics read persisted traces.
 

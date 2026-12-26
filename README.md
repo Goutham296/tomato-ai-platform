@@ -1,6 +1,41 @@
 # Tomato AI Platform
 A FastAPI gateway for team-level LLM routing, budgets and evaluation. The demo uses synthetic orders. It never transfers money.
 
+[Live dashboard](https://tomato-ai-platform-ii5o.onrender.com/) · [API reference](https://tomato-ai-platform-ii5o.onrender.com/docs) · [Architecture](ARCHITECTURE.md) · [Test evidence](docs/test-results.txt)
+
+## Evaluator quick start
+
+There is no shared admin login. With `ENABLE_EVAL_HOOKS=true`, request a short demo session using a new team key. The key is scoped to that team. The commands below require Bash, curl and Python. They do not print the key or call a model.
+
+```bash
+BASE=https://tomato-ai-platform-ii5o.onrender.com
+curl -fsS "$BASE/api/eval/providers"
+TEAM_KEY=$(curl -fsS -H 'Content-Type: application/json' -d '{"rpm":10,"budget_inr":5}' "$BASE/api/eval/team" | python -c 'import sys,json; print(json.load(sys.stdin)["api_key"])')
+```
+
+A 404 on the provider list means the test routes are disabled on this build. For a local test run, export `ENABLE_EVAL_HOOKS=true` before starting Uvicorn and set BASE to the local server. Keep keys private. Use the team key as a bearer token for chat. In the dashboard, paste a team key into Provider checks. Try “Can I refund order T100?”, then “Refund T100” twice. Only the first explicit instruction should record a simulated ₹499 refund. T101 is ineligible and T999 is unknown. Use synthetic data only.
+
+## Feature status and evidence
+
+| Area | Evidence and limits |
+| --- | --- |
+| Providers and agent | Live Groq and Gemini text checks and five refund scenarios passed on December 26. The database decides eligibility and prevents duplicate records per team and order. |
+| Control plane | Live trace metrics loaded. Prompt v2 was promoted and v1 restored without redeployment. Background comparisons use substring scoring. |
+| Streaming, resilience and guardrails | Simulated upstream tests cover SSE, tools, retries, fallback, limits, PII and schema repair. Live failure injection still needs verification. |
+| Cache | Deterministic FAQ requests can reuse domain embeddings. Tools and pinned provider checks bypass caching. See the reproducible example below. |
+| Storage | The free demo uses temporary SQLite storage. Teams, limits, traces and simulated refunds can reset on sleep or redeploy. Use a persistent volume for durable operation. |
+| Optional features | Local MCP server, A/B routing and Hindi numeral patterns. No shadow traffic service. |
+
+### Load test
+
+Run `python -m pytest -q -s tests/performance`. In a local 50-stream ASGI test with a simulated provider, p95 gateway overhead was **69.15 ms**, above the 50 ms goal. The handler subtracts measured upstream iterator wait from elapsed time through settlement. This excludes network ingress. A separate 50-request threaded test measured 195.90 ms p95 end to end. Neither measurement estimates hosted capacity.
+
+### AI usage log
+
+- ChatGPT and Codex assisted with implementation, refactoring, test generation, documentation and deployment debugging.
+- Live testing exposed provider access failures. The model defaults were changed and both endpoints were retested with real keys.
+- A model-generated refund answer contradicted the observed state. The service now checks explicit intent, matches the order and generates receipts from database results. The participant repeated the five cases in the deployed UI.
+
 ## Run locally
 Use Python 3.11 or 3.12. Set environment variables in your shell or host secret manager using .env.example as a reference. The server does not automatically load a .env file.
 
