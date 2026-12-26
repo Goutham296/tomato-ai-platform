@@ -97,6 +97,8 @@ el('refresh').onclick = async () => {
     el('metrics').replaceChildren();
     rows('teams', []);
     rows('traces', []);
+    rows('experiments', []);
+    rows('shadows', []);
     try {
         const d = await api('/api/metrics', {
             headers: {
@@ -110,6 +112,8 @@ el('refresh').onclick = async () => {
         metric('Dropped traces', d.dropped_traces);
         rows('teams', t.map(([k, v]) => [k, v.requests, fmt(v.p50_ms), fmt(v.p95_ms), fmt(v.error_rate * 100), fmt(v.cache_hit_rate * 100), fmt(v.spend_inr, 4)]));
         rows('traces', d.recent_traces.slice().reverse().map(v => [v.id, v.provider, v.route, v.tokens, fmt(v.inr, 4), v.latency_ms, v.cache_hit, v.fallback, v.error]));
+        rows('experiments', Object.entries(d.experiments || {}).map(([k, v]) => [k, v.requests, v.errors, v.fallbacks, fmt(v.mean_ms), fmt(v.estimated_inr, 4)]));
+        rows('shadows', (d.shadow?.comparisons || []).map(v => [v.primary, v.candidate, v.status, fmt(v.primary_ms), fmt(v.candidate_ms), v.text_similarity ?? '—', fmt(v.primary_inr, 4), v.candidate_inr == null ? '—' : fmt(v.candidate_inr, 4)]));
         el('status').textContent = t.length ? 'Metrics loaded.' : 'No recorded traces yet.'
     } catch (e) {
         el('status').textContent = e.message
@@ -175,3 +179,68 @@ async function versions() {
     }
 }
 el('loadVersions').onclick = versions;
+
+const adminHeaders = () => ({'X-Admin-Key': el('admin').value.trim(), 'Content-Type': 'application/json'});
+let teamList = [];
+function fillTeam() {
+    const t = teamList.find(v => v.id === el('teamSelect').value);
+    const values = t || {rpm: 10, budget_inr: 5, token_budget: 10000, policy: 'cheapest', ttl: 300, threshold: 0.96, blocked_topics: []};
+    for (const [id, field] of Object.entries({teamRpm:'rpm',teamBudget:'budget_inr',teamTokens:'token_budget',teamPolicy:'policy',teamTtl:'ttl',teamThreshold:'threshold',teamAB:'ab_gemini_percent'})) {
+        el(id).value = values[field] ?? '';
+    }
+    el('teamTopics').value = values.blocked_topics.join(', ');
+    el('rotateTeam').disabled = !t;
+}
+async function loadTeams(selected = '') {
+    const data = await api('/api/teams', {headers: adminHeaders()});
+    teamList = data.teams;
+    const root = el('teamSelect');
+    root.replaceChildren(new Option('New team', ''));
+    for (const t of teamList) root.append(new Option(t.id + ' · ₹' + fmt(t.spent) + ' used', t.id));
+    root.value = selected;
+    fillTeam();
+}
+el('teamSelect').onchange = fillTeam;
+el('loadTeams').onclick = async () => {
+    try {
+        await loadTeams();
+        el('adminTeamStatus').textContent = 'Teams loaded.';
+    } catch (e) { el('adminTeamStatus').textContent = e.message; }
+};
+el('saveTeam').onclick = async () => {
+    const status = el('adminTeamStatus');
+    const id = el('teamSelect').value;
+    if (!id && el('key').value) return status.textContent = 'Clear the current team key before creating another team.';
+    const fields = ['teamRpm','teamBudget','teamTokens','teamTtl','teamThreshold'];
+    if (fields.some(id => !el(id).value || !el(id).checkValidity()) || !el('teamAB').checkValidity()) return status.textContent = 'Check the numeric limits.';
+    const data = {rpm:Number(el('teamRpm').value),budget_inr:Number(el('teamBudget').value),token_budget:Number(el('teamTokens').value),policy:el('teamPolicy').value,ttl:Number(el('teamTtl').value),threshold:Number(el('teamThreshold').value),blocked_topics:el('teamTopics').value.split(',').map(x=>x.trim()).filter(Boolean),ab_gemini_percent:el('teamAB').value === '' ? null : Number(el('teamAB').value)};
+    el('saveTeam').disabled = true;
+    try {
+        const t = await api(id ? '/api/teams/' + encodeURIComponent(id) : '/api/teams', {method:id?'PATCH':'POST',headers:adminHeaders(),body:JSON.stringify(data)});
+        if (t.api_key) el('key').value = t.api_key;
+        await loadTeams(id || t.team_id);
+        status.textContent = id ? 'Team settings saved.' : 'Team created. Save its key privately from Provider checks.';
+    } catch (e) { status.textContent = e.message; }
+    finally { el('saveTeam').disabled = false; }
+};
+el('rotateTeam').onclick = async () => {
+    const id = el('teamSelect').value;
+    if (!id || !confirm('Rotate this team key? The previous key will stop working.')) return;
+    el('rotateTeam').disabled = true;
+    try {
+        const t = await api('/api/teams/' + encodeURIComponent(id) + '/rotate', {method:'POST',headers:adminHeaders()});
+        el('key').value = t.api_key;
+        el('adminTeamStatus').textContent = 'Replacement key is in Provider checks. Save privately.';
+    } catch (e) { el('adminTeamStatus').textContent = e.message; }
+    finally { el('rotateTeam').disabled = false; }
+};
+el('shadowRun').onclick = async () => {
+    const status = el('shadowStatus');
+    if (!el('key').value.trim()) return status.textContent = 'Enter a team key in Provider checks.';
+    el('shadowRun').disabled = true;
+    try {
+        const data = await api('/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+el('key').value.trim(),'X-Tomato-Shadow':'true'},body:JSON.stringify({model:'auto',temperature:0,max_tokens:256,messages:[{role:'user',content:'Public FAQ: Explain why delivery fees may vary.'}]})});
+        status.textContent = 'Primary returned. Refresh metrics after a few seconds to see whether the comparison completed. ' + (data.choices?.[0]?.message?.content || '');
+    } catch (e) { status.textContent = e.message; }
+    finally { el('shadowRun').disabled = false; }
+};

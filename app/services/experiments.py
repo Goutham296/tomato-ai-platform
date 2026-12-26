@@ -4,14 +4,14 @@ import hashlib
 import os
 
 
-def assign(team, body, names, pinned):
+def assign(team, body, names, pinned, override=None):
     if (
         pinned is not None
         or body.get("model", "auto") != "auto"
         or set(names) != {"groq", "gemini"}
     ):
         return None
-    raw = os.getenv("AB_GEMINI_PERCENT", "")
+    raw = str(override) if override is not None else os.getenv("AB_GEMINI_PERCENT", "")
     if not raw:
         return None
     if not raw.isascii() or not raw.isdigit() or len(raw) > 3 or int(raw) > 100:

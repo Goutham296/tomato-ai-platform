@@ -1,6 +1,8 @@
 import asyncio
 import logging
 import os
+import sqlite3
+import threading
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -52,20 +54,29 @@ async def lifespan(app):
     from app.database.sqlite import db, init
     from app.workers.evaluation import eval_worker
     from app.workers.tracing import writer
+    from app.services import shadow
 
     global queue, lock
     queue = asyncio.Queue(maxsize=10000)
     lock = asyncio.Lock()
     init()
+    # Reuse a read-only transaction-free connection on the gateway event loop.
+    app.state.auth_reader = sqlite3.connect(DB, timeout=10, isolation_level=None)
+    app.state.auth_reader.row_factory = sqlite3.Row
+    app.state.auth_reader_thread = threading.get_ident()
+    app.state.auth_reader_path = DB
     app.state.ledger = ledger.BatchWriter(db)
     app.state.client = httpx.AsyncClient(timeout=25)
     task = asyncio.create_task(writer())
     worker = asyncio.create_task(eval_worker())
+    shadow.initialize(app)
+    shadow_worker = asyncio.create_task(shadow.worker())
     try:
         yield
     finally:
         worker.cancel()
-        await asyncio.gather(worker, return_exceptions=True)
+        shadow_worker.cancel()
+        await asyncio.gather(worker, shadow_worker, return_exceptions=True)
         if app.state.ledger.task:
             await app.state.ledger.task
         try:
@@ -75,6 +86,8 @@ async def lifespan(app):
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         await app.state.client.aclose()
+        app.state.auth_reader.close()
+        app.state.auth_reader = None
 
 
 app = FastAPI(title="Tomato AI Platform", lifespan=lifespan)

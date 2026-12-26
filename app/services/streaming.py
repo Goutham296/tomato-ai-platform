@@ -31,7 +31,7 @@ async def native_chat(body, authorization, chaos_header):
     body = clean(body)
     pinned = body.pop("tomato_eval_provider", None)
     names = order_providers(team["policy"], body.get("model", "auto"))
-    assigned = experiments.assign(tid, body, names, pinned)
+    assigned = experiments.assign(tid, body, names, pinned, team.get("ab_gemini_percent"))
     if pinned is not None:
         if pinned not in names:
             raise HTTPException(422, "Invalid evaluation provider")
@@ -47,9 +47,8 @@ async def native_chat(body, authorization, chaos_header):
         body.get("max_tokens", body.get("max_completion_tokens", 1024))
     )
     estimate = est_tokens * max(max(runtime.PROVIDERS[n][3:]) for n in names) / 1000 * 2
-    await runtime.app.state.ledger.submit(ledger.admit, team)
     reserved = await runtime.app.state.ledger.submit(
-        ledger.reserve, team, estimate, est_tokens * 2
+        ledger.admit_and_reserve, team, estimate, est_tokens * 2
     )
     trace = {
         "id": secrets.token_hex(12),

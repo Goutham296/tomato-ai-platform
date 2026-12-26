@@ -68,6 +68,36 @@
     </div>
   </section>
   <section class="panel">
+    <h2>Team administration</h2>
+    <p>Use the admin key above. List teams, configure limits and routing, or issue a replacement key. Keys are shown only on creation or rotation.</p>
+    <button id="loadTeams">Load teams</button>
+    <label for="teamSelect">Team</label>
+    <select id="teamSelect"><option value="">New team</option></select>
+    <div class="grid">
+      <div><label for="teamRpm">Requests / minute</label><input id="teamRpm" type="number" min="0" max="120" value="10"></div>
+      <div><label for="teamBudget">Budget (₹)</label><input id="teamBudget" type="number" min="0" max="500" step="0.01" value="5"></div>
+      <div><label for="teamTokens">Token budget</label><input id="teamTokens" type="number" min="0" max="2000000" value="10000"></div>
+      <div><label for="teamPolicy">Routing policy</label><select id="teamPolicy"><option>cheapest</option><option>fastest</option><option>best quality</option></select></div>
+      <div><label for="teamTtl">Cache TTL (sec)</label><input id="teamTtl" type="number" min="0" max="86400" value="300"></div>
+      <div><label for="teamThreshold">Similarity threshold</label><input id="teamThreshold" type="number" min="0" max="1" step="0.01" value="0.96"></div>
+      <div><label for="teamAB">A/B Gemini % (blank = default)</label><input id="teamAB" type="number" min="0" max="100" placeholder="0–100"></div>
+      <div><label for="teamTopics">Blocked topics (comma separated)</label><input id="teamTopics"></div>
+    </div>
+    <button id="saveTeam">Save team</button>
+    <button id="rotateTeam" disabled>Rotate selected key</button>
+    <p id="adminTeamStatus" role="status"></p>
+  </section>
+  <section class="panel">
+    <h2>Provider experiments</h2>
+    <p>Use Team administration to opt a team into A/B routing. Metrics show actual assignment outcomes from the trace window.</p>
+    <div class="scroll"><table><thead><tr><th>Assigned provider</th><th>Requests</th><th>Errors</th><th>Fallbacks</th><th>Mean ms</th><th>Estimated ₹</th></tr></thead><tbody id="experiments"></tbody></table></div>
+    <h3>Shadow comparison</h3>
+    <p>Using the team key below, send a synthetic FAQ to the primary provider and queue one candidate response. Both use your team's quota. The main reply is returned independently. Refresh metrics to see results. Text similarity is not accuracy.</p>
+    <button id="shadowRun">Run synthetic shadow comparison</button>
+    <p id="shadowStatus" role="status"></p>
+    <div class="scroll"><table><thead><tr><th>Primary</th><th>Candidate</th><th>Status</th><th>Primary ms</th><th>Candidate ms</th><th>Similarity</th><th>Primary ₹</th><th>Candidate ₹</th></tr></thead><tbody id="shadows"></tbody></table></div>
+  </section>
+  <section class="panel">
     <h2>Provider checks</h2>
     <p>Enter a team key or use the admin key above to create a demo team. The generated key stays in this page until refresh.</p>
     <label for="key">Team API key</label>
@@ -95,7 +125,7 @@
   </section>
   <footer>Independent educational prototype · India AI Open · Estimated costs, not provider invoices.</footer>
 </main>
-<script src="/static/dashboard.js?v=2">
+<script src="/static/dashboard.js?v=3">
 </script>
 </body>
 </html>

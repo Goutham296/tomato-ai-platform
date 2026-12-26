@@ -63,3 +63,16 @@ def test_grouped_phone_numbers_across_stream_boundaries():
         assert redact(message) == expected
         guard = Guard()
         assert "".join(guard.feed(c) for c in message) + guard.flush() == expected
+
+
+@pytest.mark.parametrize("identifier, tag", [
+    ("मोबाइल नंबर: नौ आठ सात छह पाँच चार तीन दो एक शून्य", "PHONE"),
+    ("आधार नंबर: एक दो तीन चार पाँच छह सात आठ नौ शून्य एक दो", "AADHAAR"),
+    ("उदाहरण@परीक्षा.भारत", "EMAIL"),
+])
+def test_hindi_extended(identifier, tag):
+    message = "कृपया " + identifier + " का उपयोग यहाँ कभी नहीं करें धन्यवाद"
+    expected = "कृपया [" + tag + "] का उपयोग यहाँ कभी नहीं करें धन्यवाद"
+    assert redact(message) == expected
+    guard = Guard()
+    assert "".join(guard.feed(c) for c in message) + guard.flush() == expected

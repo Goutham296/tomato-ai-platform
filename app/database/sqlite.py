@@ -22,6 +22,8 @@ def init():
         c.execute(
             "CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,team TEXT,plan TEXT)"
         )
+        if not any(r[1] == "ab_gemini_percent" for r in c.execute("PRAGMA table_info(teams)")):
+            c.execute("ALTER TABLE teams ADD COLUMN ab_gemini_percent INTEGER")
         c.execute("PRAGMA journal_mode=WAL")
         ledger.initialize(c)
         ledger.reconcile_interrupted(c)

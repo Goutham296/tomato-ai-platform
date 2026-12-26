@@ -21,19 +21,20 @@ A 404 on the provider list means the test routes are disabled on this build. For
 | --- | --- |
 | Providers and agent | Live Groq and Gemini text checks and five refund scenarios passed on December 26. The database decides eligibility and prevents duplicate records per team and order. |
 | Control plane | Live trace metrics loaded. Prompt v2 was promoted and v1 restored without redeployment. Background comparisons use substring scoring. |
-| Streaming, resilience and guardrails | Simulated upstream tests cover SSE, tools, retries, fallback, limits, PII and schema repair. Live failure injection still needs verification. |
+| Streaming, resilience and guardrails | Simulated upstream tests cover SSE, tools, retries, fallback, limits, PII and schema repair. A live chaos fallback was previously demonstrated; the new optional-feature regression suite uses simulated providers. |
 | Cache | Deterministic FAQ requests can reuse domain embeddings. Tools and pinned provider checks bypass caching. See the reproducible example below. |
 | Storage | The free demo uses temporary SQLite storage. Teams, limits, traces and simulated refunds can reset on sleep or redeploy. Use a persistent volume for durable operation. |
-| Optional features | Local MCP server, A/B routing and Hindi numeral patterns. No shadow traffic service. |
+| Optional features | Admin team configuration and key rotation, per-team A/B routing, opt-in shadow comparison, local MCP and Hindi numeral/spoken-digit patterns. See limitations below. |
 
 ### Load test
 
-Run `python -m pytest -q -s tests/performance`. In a local 50-stream ASGI test with a simulated provider, p95 gateway overhead was **45.28 ms**. Earlier local runs ranged from 40.79 to 176.19 ms, so the 50 ms goal is not consistently met. The handler subtracts measured upstream iterator wait from elapsed time through settlement. This excludes network ingress. A separate 50-request threaded test measured 216.57 ms p95 end to end. Neither measurement estimates hosted capacity.
+Run `python -m pytest -q -s tests/performance`. After combining stream admission and reservation and reusing the event-loop authentication connection, three isolated 50-stream ASGI runs reported p95 gateway overhead of **26.91, 30.23 and 52.09 ms** with simulated upstreams. The full regression run measured 82.60 ms. The 50 ms target is not consistently met. The handler subtracts measured upstream iterator wait from elapsed time through settlement, excluding network ingress. The full-suite threaded test measured 337.02 ms end to end. These results do not establish hosted capacity.
 
 ### AI usage log
 
 - ChatGPT and Codex assisted with implementation, refactoring, test generation, documentation and deployment debugging.
 - Live testing exposed provider access failures. The model defaults were changed and both endpoints were retested with real keys.
+- AI-assisted final optional-feature pass added team administration, A/B controls, opt-in shadow comparisons, Hindi patterns and MCP tool checks. Local tests used mock providers.
 - A model-generated refund answer contradicted the observed state. The service now checks explicit intent, matches the order and generates receipts from database results. The participant repeated the five cases in the deployed UI.
 
 ## Run locally
@@ -76,9 +77,15 @@ Run python scripts/verify_host.py https://YOUR-HOST from your trusted machine. E
 
 
 ## Optional modules
-Set AB_GEMINI_PERCENT to an integer 0–100 to assign auto requests by stable team hash. Leave blank for policy routing and evaluation. Explicit models and pinned evaluation requests are exempt. Experiments bypass cache. GET /api/metrics reports requests, errors, fallbacks, mean latency and estimated cost in experiments.
+**Team administration.** Enter the private admin key, load teams and select an existing team or New team. Configure RPM, INR and token budgets, routing policy, blocked topics, cache TTL and threshold. Save settings without redeploying. Rotate a selected key only when intended, since the old key then stops authenticating. Keys are returned once and stored only as hashes on the server.
 
-Install requirements-mcp.txt separately with pip. Configure a trusted local MCP client to run python with the absolute path to scripts/mcp_server.py using stdio. Supply TOMATO_BASE_URL and ADMIN_KEY via its secure environment. Tools health, usage and routing_metrics return aggregate information only.
+**A/B routing.** Choose a team-level Gemini percentage (0–100) or leave it blank to inherit AB_GEMINI_PERCENT. Leaving both blank uses policy routing. Only auto requests enter the stable team-hash assignment; explicit models and pinned calls are exempt. Experiments bypass the cache. Refresh metrics to see requests, errors, fallbacks, latency and estimated cost per assigned provider.
+
+**Shadow traffic.** With a demo team key, choose Run synthetic shadow comparison. Equivalently, submit a short, single-user, non-streaming public FAQ request with `X-Tomato-Shadow: true`. It bypasses cache, returns the primary response and queues one candidate request using the other configured provider through the gateway. No tools, structured outputs, detected PII or fallback responses are mirrored. Use public synthetic questions only. Both calls count against the same team/global limits. The single worker has a bounded 16-job queue and keeps the latest 100 comparison records in memory (lost on restart). Metrics report primary/candidate latency, estimated cost and normalized text similarity, which is not an accuracy score. No prompt or answer is retained in the comparison report. This is opt-in and normal traffic is unaffected.
+
+**MCP.** Install requirements-mcp.txt separately. Configure a trusted local MCP client to run Python with the absolute path to scripts/mcp_server.py using stdio. Supply TOMATO_BASE_URL and ADMIN_KEY via its secure environment. Tools health, usage, routing_metrics and top_spending_team_yesterday return aggregate data through HTTPS. The yesterday tool uses the preceding IST calendar day and persisted traces; no hosted MCP endpoint is provided.
+
+**Hindi PII.** In addition to mixed Hindi/ASCII numbers, support Hindi email addresses and explicitly labelled Hindi phone/Aadhaar identifiers written as separated digit words. This is bounded pattern detection, including stream buffering, not comprehensive Hindi NER.
 
 ## Repository guide
 

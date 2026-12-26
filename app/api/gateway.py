@@ -17,7 +17,7 @@ from app.guardrails.request_validation import usage, validate_chat
 from app.providers.client import order_providers, upstream
 from app.providers.routing import failure_reason, retryable
 from app.services import budget_ledger as ledger
-from app.services import experiments
+from app.services import experiments, shadow
 from app.services import semantic_cache as semantic
 from app.services.streaming import native_chat
 from app.services.vectors import embed, similarity
@@ -27,7 +27,8 @@ router = APIRouter()
 
 @router.post("/v1/chat/completions")
 async def chat(
-    body: dict, authorization: str = Depends(team_header), x_tomato_chaos: str = Header("")
+    body: dict, authorization: str = Depends(team_header), x_tomato_chaos: str = Header(""),
+    x_tomato_shadow: str = Header("")
 ):
     validate_chat(body)
     fmt = body.get("response_format", {})
@@ -83,7 +84,7 @@ async def chat(
         body = clean(body)
         eval_provider = body.pop("tomato_eval_provider", None)
         names = order_providers(team["policy"], body.get("model", "auto"))
-        trace["assigned"] = experiments.assign(tid, body, names, eval_provider)
+        trace["assigned"] = experiments.assign(tid, body, names, eval_provider, team.get("ab_gemini_percent"))
         if eval_provider is not None:
             if eval_provider not in names:
                 raise HTTPException(422, "Invalid evaluation provider")
@@ -105,6 +106,7 @@ async def chat(
             and "[AADHAAR]" not in str(body)
             and body.get("temperature") == 0
             and not chaos
+            and x_tomato_shadow.lower() != "true"
             and not trace["assigned"]
             and eval_provider is None
         )
@@ -341,6 +343,10 @@ async def chat(
                 yield "data: [DONE]\n\n"
 
             return StreamingResponse(events(), media_type="text/event-stream")
+        if (x_tomato_shadow.lower() == "true" and not chaos and eval_provider is None
+                and runtime.worker_team.get() is None):
+            trace["primary_ms"] = (time.monotonic() - start) * 1000
+            shadow.offer(body, result, trace)
         return result
     except BaseException:
         trace["error"] = True

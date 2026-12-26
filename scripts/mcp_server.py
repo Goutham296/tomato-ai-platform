@@ -47,5 +47,11 @@ async def usage() -> dict:
     )
 
 
+@server.tool()
+async def top_spending_team_yesterday() -> dict:
+    """Return the team with the most estimated spend yesterday (IST)."""
+    return await query("/api/metrics/yesterday")
+
+
 if __name__ == "__main__":
     server.run(transport="stdio")

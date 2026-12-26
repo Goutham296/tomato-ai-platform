@@ -24,7 +24,7 @@ def admit(db, team):
             c.execute(
                 "SELECT count(*) FROM admissions WHERE team=?", (team["id"],)
             ).fetchone()[0]
-            >= team["rpm"]
+            >= c.execute("SELECT rpm FROM teams WHERE id=?", (team["id"],)).fetchone()[0]
         ):
             raise HTTPException(
                 429, "Rate limit exceeded", headers={"Retry-After": "60"}
@@ -61,6 +61,15 @@ def reserve(db, team, cost, tokens):
             raise HTTPException(429, "Budget exceeded")
         c.execute("INSERT INTO holds VALUES(?,?,?,?)", (rid, team["id"], cost, tokens))
     return rid
+
+
+def admit_and_reserve(db, team, cost, tokens):
+    admit(db, team)
+    try:
+        return reserve(db, team, cost, tokens)
+    except HTTPException as exc:
+        # The batch commits the admission, even when reserving fails.
+        return exc
 
 
 def settle(db, rid, cost, tokens):
@@ -107,7 +116,7 @@ class BatchWriter:
         try:
             return await asyncio.shield(future)
         except asyncio.CancelledError:
-            if operation is reserve:
+            if operation in (reserve, admit_and_reserve):
                 rid = await future
                 await self.submit(settle, rid, 0, 0)
             raise

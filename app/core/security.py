@@ -2,6 +2,8 @@ import hashlib
 import json
 import os
 import secrets
+import threading
+from contextlib import closing, nullcontext
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBearer
@@ -27,9 +29,7 @@ def digest(s):
     return hashlib.sha256(s.encode()).hexdigest()
 
 
-def create_team(data):
-    key = "tm_" + secrets.token_urlsafe(24)
-    tid = secrets.token_hex(8)
+def team_settings(data):
     policy = data.get("policy", "cheapest")
     threshold = number(data, "threshold", 0.96, 1)
     ttl = number(data, "ttl", 300, 86400, True)
@@ -49,27 +49,36 @@ def create_team(data):
         or ttl < 0
     ):
         raise HTTPException(400, "Invalid policy/cache settings")
+    ab = data.get("ab_gemini_percent")
+    if ab is not None:
+        ab = number(data, "ab_gemini_percent", 0, 100, True)
+    return rpm, budget, tokens, policy, json.dumps(topics), threshold, ttl, ab
+
+
+def create_team(data):
+    key = "tm_" + secrets.token_urlsafe(24)
+    tid = secrets.token_hex(8)
     with db() as c:
         c.execute(
-            "INSERT INTO teams VALUES(?,?,?,?,?,0,0,?,?,?,?)",
-            (
-                tid,
-                digest(key),
-                rpm,
-                budget,
-                tokens,
-                policy,
-                json.dumps(data.get("blocked_topics", [])),
-                threshold,
-                ttl,
-            ),
+            "INSERT INTO teams(id,keyhash,rpm,budget,token_budget,spent,tokens,policy,topics,threshold,ttl,ab_gemini_percent) VALUES(?,?,?,?,?,0,0,?,?,?,?,?)",
+            (tid, digest(key), *team_settings(data))
         )
     return {"api_key": key, "team_id": tid}
 
 
+def auth_db():
+    state = runtime.app.state
+    reader = getattr(state, "auth_reader", None)
+    if (reader is not None
+            and state.auth_reader_thread == threading.get_ident()
+            and state.auth_reader_path == runtime.DB):
+        return nullcontext(reader)
+    return closing(db())
+
+
 def auth(header):
     if runtime.worker_team.get() and header == "Bearer internal-eval":
-        with db() as c:
+        with auth_db() as c:
             row = c.execute(
                 "SELECT * FROM teams WHERE id=?", (runtime.worker_team.get(),)
             ).fetchone()
@@ -78,7 +87,7 @@ def auth(header):
         return dict(row)
     if not header or not header.startswith("Bearer "):
         raise HTTPException(401, "Invalid API key")
-    with db() as c:
+    with auth_db() as c:
         r = c.execute(
             "SELECT * FROM teams WHERE keyhash=?",
             (digest((header or "").removeprefix("Bearer ")),),
