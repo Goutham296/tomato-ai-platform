@@ -27,12 +27,71 @@ function metric(name, value) {
     el('metrics').append(div)
 }
 async function api(path, options) {
-    const r = await fetch(path, options);
+    let r;
+    try {
+        r = await fetch(path, { ...options, mode: 'same-origin', redirect: 'error', cache: 'no-store' });
+    } catch {
+        throw Error('Connection failed. Check the health link and your network before retrying.');
+    }
+    if (!r.headers.get('content-type')?.includes('application/json')) {
+        throw Error('Unexpected response (HTTP ' + r.status + '). Check gateway health.');
+    }
     const data = await r.json();
     if (!r.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Request failed: ' + r.status);
     return data
 }
-api('/health').then(d => el('health').textContent = 'Gateway ' + d.status + ' · ' + d.configured_providers + ' configured providers').catch(e => el('health').textContent = e.message);
+el('createTeam').onclick = async () => {
+    const status = el('teamStatus');
+    const admin = el('admin').value.trim();
+    if (!admin) return status.textContent = 'Enter the admin key in Observability first.';
+    if (el('key').value) return status.textContent = 'Clear the existing team key before creating a new one.';
+    el('createTeam').disabled = true;
+    status.textContent = 'Creating team…';
+    try {
+        const team = await api('/api/teams', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-Admin-Key': admin},
+            body: JSON.stringify({rpm: 10, budget_inr: 5, token_budget: 10000})
+        });
+        el('key').value = team.api_key;
+        status.textContent = 'Demo team created. Its key is filled in above.';
+    } catch (e) {
+        status.textContent = e.message;
+    } finally {
+        el('createTeam').disabled = false;
+    }
+};
+
+el('checkProviders').onclick = async () => {
+    const status = el('providerStatus');
+    const key = el('key').value.trim();
+    if (!key) return status.textContent = 'Enter a team key first.';
+    el('checkProviders').disabled = true;
+    const results = [];
+    try {
+        for (const provider of ['groq', 'gemini']) {
+            status.textContent = [...results, 'Checking ' + provider + '…'].join(' · ');
+            try {
+                const result = await api('/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + key},
+                    body: JSON.stringify({
+                        model: provider, tomato_eval_provider: provider, max_tokens: 256,
+                        messages: [{role: 'user', content: 'Reply with the word hello.'}]
+                    })
+                });
+                const answer = result.choices?.[0]?.message?.content;
+                results.push(provider + (typeof answer === 'string' && answer.trim() ? ' responded' : ' returned no text'));
+            } catch (e) {
+                results.push(provider + ' failed — ' + e.message);
+            }
+        }
+        status.textContent = results.join(' · ');
+    } finally {
+        el('checkProviders').disabled = false;
+    }
+};
+
 el('refresh').onclick = async () => {
     el('refresh').disabled = true;
     el('metrics').replaceChildren();

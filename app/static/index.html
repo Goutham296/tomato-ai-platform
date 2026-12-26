@@ -8,7 +8,7 @@
   </head>
   <body>
     <header>
-      <small>TOMATO / ENGINEERING DEMO</small>
+      <small>TOMATO AI PLATFORM</small>
       <h1>AI control plane</h1>
       <p>Routing, cost visibility and simulated refund operations.</p>
       <a href="/docs">API documentation</a>
@@ -16,8 +16,8 @@
     <main>
       <section class="panel">
         <h2>System status</h2>
-        <p id="health" role="status">Checking gateway…</p>
-        <p class="muted">Configured providers are not proof of live connectivity. All orders are fictional.</p>
+        <p id="health" role="status">{{gateway_status}}</p>
+        <p class="muted">Status at page load. <a href="/health">View current health</a></p>
       </section>
       <section class="panel">
         <h2>Observability</h2>
@@ -68,10 +68,19 @@
     </div>
   </section>
   <section class="panel">
-    <h2>Refund agent sandbox</h2>
-    <p>Try fictional order T100 (eligible) or T101 (ineligible). No payments are processed.</p>
+    <h2>Provider checks</h2>
+    <p>Enter a team key or use the admin key above to create a demo team. The generated key stays in this page until refresh.</p>
     <label for="key">Team API key</label>
     <input id="key" type="password" autocomplete="off">
+    <button id="createTeam">Create demo team</button>
+    <p id="teamStatus" role="status"></p>
+    <p>Checking sends one request per provider through the gateway and uses API quota. Retries may consume additional quota.</p>
+    <button id="checkProviders">Check Groq and Gemini</button>
+    <p id="providerStatus" role="status">Live responses have not been tested in this session.</p>
+  </section>
+  <section class="panel">
+    <h2>Refund agent sandbox</h2>
+    <p>Use the team key above. Try fictional order T100 (eligible) or T101 (ineligible). No payments are processed.</p>
     <label for="question">Question</label>
     <input id="question" value="Can I refund order T100?">
     <button id="run">Run agent</button>
@@ -86,7 +95,7 @@
   </section>
   <footer>Independent educational prototype · India AI Open · Estimated costs, not provider invoices.</footer>
 </main>
-<script src="/static/dashboard.js">
+<script src="/static/dashboard.js?v=2">
 </script>
 </body>
 </html>

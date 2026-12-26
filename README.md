@@ -18,6 +18,9 @@ Open / for the dashboard and /docs for request schemas. Set ADMIN_KEY to an inde
 Build with `docker build -t tomato .`. Run one instance with one worker, PORT set by the host, and a persistent writable volume at /data. The image uses a non-root user and DB_PATH=/data/tomato.db. Avoid overlapping restarts. Keep the service available through January 31, 2027. The default image uses a small domain vocabulary. For optional neural embeddings install requirements-semantic.txt and configure SEMANTIC_MODEL with a trusted local sentence-transformer directory before startup. The default image does not include those weights or dependencies.
 
 ## Verify and demonstrate
+
+The dashboard shows configuration at page load. For live text checks, enter a team key or enter your admin key and choose **Create demo team**. Choose **Check Groq and Gemini** to send separate uncached requests. These consume provider quota. Streaming and tool calls require separate checks.
+
 1. Run `python scripts/deploy_check.py https://YOUR-HOST`. A count of two shows configuration only.
 2. In the private admin session use POST /api/teams with X-Admin-Key and {}. Save the returned api_key privately. Use Authorization Bearer with that key for gateway calls. Never place credentials in URLs.
 3. Set TOMATO_BASE_URL and TOMATO_TEAM_KEY in your shell. Run `python scripts/live_check.py` only with quota available. It calls both providers and a routed stream.

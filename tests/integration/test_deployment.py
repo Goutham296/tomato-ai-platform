@@ -61,3 +61,18 @@ def test_dashboard_assets(gateway):
         assert response.status_code == 200 and response.content
         assert mime in response.headers["content-type"]
         assert "innerHTML" not in response.text
+
+
+def test_initial_status_without_browser_fetch(gateway, monkeypatch):
+    from app.core import runtime
+
+    client, _, calls = gateway
+    for count in (2, 1, 0):
+        providers = dict(list(runtime.PROVIDERS.items())[:count])
+        monkeypatch.setattr(runtime, "PROVIDERS", providers)
+        response = client.get("/")
+        assert f"Gateway ok · {count} configured provider" in response.text
+        assert "{{gateway_status}}" not in response.text
+        assert response.headers["cache-control"] == "no-store"
+        assert client.get("/health").json()["configured_providers"] == count
+    assert not calls
