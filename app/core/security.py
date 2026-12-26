@@ -3,11 +3,24 @@ import json
 import os
 import secrets
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPBearer
 
 from app.core import runtime
 from app.database.sqlite import db
 from app.guardrails.request_validation import number
+
+
+team_bearer = HTTPBearer(
+    scheme_name="TeamKey",
+    description="Paste the team API key alone. Do not use a provider or admin key.",
+    auto_error=False,
+)
+
+
+def team_header(request: Request, _credentials=Depends(team_bearer)):
+    # Keep the gateway's own authentication and error responses authoritative.
+    return request.headers.get("authorization", "")
 
 
 def digest(s):

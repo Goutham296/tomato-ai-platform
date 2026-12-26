@@ -76,3 +76,16 @@ def test_initial_status_without_browser_fetch(gateway, monkeypatch):
         assert response.headers["cache-control"] == "no-store"
         assert client.get("/health").json()["configured_providers"] == count
     assert not calls
+
+
+def test_swagger_team_authorization(gateway):
+    client, _, _ = gateway
+    schema = client.get("/openapi.json").json()
+    assert schema["components"]["securitySchemes"]["TeamKey"]["scheme"] == "bearer"
+    for path in ("/v1/chat/completions", "/api/refund", "/api/runs"):
+        operation = schema["paths"][path]["post"]
+        assert {"TeamKey": []} in operation["security"]
+        assert all(
+            entry["name"].lower() != "authorization"
+            for entry in operation.get("parameters", [])
+        )

@@ -6,12 +6,12 @@ import secrets
 import time
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from jsonschema import SchemaError, ValidationError, validate
 
 from app.core import runtime
-from app.core.security import auth
+from app.core.security import auth, team_header
 from app.guardrails.redaction import clean
 from app.guardrails.request_validation import usage, validate_chat
 from app.providers.client import order_providers, upstream
@@ -27,7 +27,7 @@ router = APIRouter()
 
 @router.post("/v1/chat/completions")
 async def chat(
-    body: dict, authorization: str = Header(""), x_tomato_chaos: str = Header("")
+    body: dict, authorization: str = Depends(team_header), x_tomato_chaos: str = Header("")
 ):
     validate_chat(body)
     fmt = body.get("response_format", {})

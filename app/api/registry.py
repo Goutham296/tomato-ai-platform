@@ -1,10 +1,10 @@
 import json
 import secrets
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from app.core import runtime
-from app.core.security import admin, auth
+from app.core.security import admin, auth, team_header
 from app.database.sqlite import db
 
 router = APIRouter()
@@ -67,7 +67,7 @@ async def dataset(name: str, data: dict, x_admin_key: str = Header("")):
 
 @router.post("/api/runs")
 async def eval_run(
-    data: dict, authorization: str = Header(""), x_admin_key: str = Header("")
+    data: dict, authorization: str = Depends(team_header), x_admin_key: str = Header("")
 ):
     admin(x_admin_key)
     team = auth(authorization)

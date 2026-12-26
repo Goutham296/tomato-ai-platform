@@ -1,9 +1,9 @@
 import json
 import re
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
-from app.core.security import auth
+from app.core.security import auth, team_header
 from app.database.sqlite import db
 from app.services.gateway_client import gateway_call
 from app.services.refund_service import refund_once
@@ -45,7 +45,7 @@ def order_status(team, oid):
 
 
 @router.post("/api/refund")
-async def refund(data: dict, authorization: str = Header("")):
+async def refund(data: dict, authorization: str = Depends(team_header)):
     team = auth(authorization)
     key = authorization.removeprefix("Bearer ")
     if (
